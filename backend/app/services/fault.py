@@ -1,4 +1,4 @@
-"""故障上报领域服务：确认故障后检查关联巡检报告，触发备件消耗警告。"""
+"""故障上报领域服务：确认故障后检查关联巡检报告，触发部件消耗警告。"""
 from __future__ import annotations
 
 from typing import Any
@@ -23,7 +23,7 @@ class FaultService(BaseModuleService):
                 if int(r.get("异常项数", 0)) > 0 and r.get("status") == "已确认"]
 
     def low_spare_warning(self) -> list[str]:
-        """查找库存低于安全存量的备件。"""
+        """查找部件现有量低于安全储备量的项。"""
         spare_rows = store.rows("sparepart")
         warnings = []
         for s in spare_rows:
@@ -44,7 +44,7 @@ class FaultService(BaseModuleService):
         if target == "已确认":
             low = self.low_spare_warning()
             if low:
-                entry["附注"] = f"{entry.get('附注','')} [备件不足: {','.join(low)}]"
+                entry["附注"] = f"{entry.get('附注','')} [部件不足: {','.join(low)}]"
             entry["abnormal"] = True
         entry["status"] = target
         entry["pending"] = target not in ("已确认", self.STATUS_ORDER[-1])

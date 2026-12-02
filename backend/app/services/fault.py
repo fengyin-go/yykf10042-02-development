@@ -1,9 +1,14 @@
-"""故障上报领域服务：确认故障后检查关联巡检报告，触发部件消耗警告。"""
+"""故障上报领域服务：确认故障后检查关联巡检报告，触发部件消耗警告。
+
+故障缺件附注原本只写名称，这里补上按规格的备料办理情况，让维修班组和仓管
+都能看到每张故障单是否已有暂留/预留、还缺多少件。
+"""
 from __future__ import annotations
 
 from typing import Any
 
 from app.services.base import BaseModuleService
+from app.services.faultprep import FaultPrepService
 from app.store import store
 
 
@@ -16,6 +21,25 @@ class FaultService(BaseModuleService):
     STATUS_ORDER = ["草稿", "待确认", "已确认", "已撤回"]
     ACTION_RULES = {"确认故障": "已确认", "提交确认": "待确认", "撤回记录": "已撤回"}
     NEGATIVE_ACTIONS = ["撤回记录"]
+
+    def list_entries(self, *, filters=None, keyword=None, status=None,
+                     page=1, size=20):
+        items, total = super().list_entries(
+            filters=filters, keyword=keyword, status=status, page=1, size=1_000_000)
+        prep_service = FaultPrepService()
+        preps, _ = prep_service.list_entries(page=1, size=1_000_000)
+        for item in items:
+            code = str(item.get("登记编号", ""))
+            linked = [row for row in preps if row.get("故障编号") == code]
+            item["备料办理单数"] = len(linked)
+            item["备料状态"] = "；".join(
+                f"{row.get('办理单编号')} {row.get('规格型号')}"
+                f"×{row.get('需求件数')}（{row.get('status')}）"
+                for row in linked
+            )
+        total = len(items)
+        start = (page - 1) * size
+        return items[start:start + size], total
 
     def related_inspections(self) -> list[dict[str, Any]]:
         """查找有异常的已确认巡检报告。"""

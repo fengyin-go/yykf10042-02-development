@@ -13,8 +13,13 @@ from app.services import service_for
 
 router = APIRouter(prefix="/api", tags=["业务资源"])
 
+# 故障备料有独立路由（含逐规格货况、库存待办等领域接口），不再走通用资源路由。
+DEDICATED_MODULES = {"faultprep"}
+
 
 def require_service(module: str):
+    if module in DEDICATED_MODULES:
+        raise HTTPException(status_code=404, detail=f"模块「{module}」由专用接口提供服务")
     service = service_for(module)
     if service is None:
         raise HTTPException(status_code=404, detail=f"未知业务模块：{module}")

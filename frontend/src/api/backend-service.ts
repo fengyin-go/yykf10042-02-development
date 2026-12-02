@@ -1,6 +1,6 @@
 import { request } from './client'
 import { moduleMeta } from '@/data/modules'
-import type { ActionResult, EntryRow, OverviewResult, PageResult } from '@/data/types'
+import type { ActionResult, EntryRow, OverviewResult, PageResult, StockStatus } from '@/data/types'
 
 export { moduleMeta }
 
@@ -68,3 +68,41 @@ export async function loadOverview(): Promise<OverviewResult> {
   if (!response.ok) throw new Error('运营概览读取失败')
   return await response.json()
 }
+
+// ---- 故障备料专用接口 ----
+
+export async function loadStockStatus(): Promise<StockStatus> {
+  const response = await request('/api/faultprep/stock/status')
+  if (!response.ok) throw new Error('逐规格货况读取失败')
+  return await response.json()
+}
+
+export async function updatePrepDraft(
+  id: number,
+  values: Record<string, string | number>,
+): Promise<ActionResult> {
+  const response = await request(`/api/faultprep/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ values }),
+  })
+  return await response.json()
+}
+
+export async function runPrepAction(
+  id: number,
+  action: string,
+  values: Record<string, string> = {},
+): Promise<ActionResult> {
+  const response = await request(`/api/faultprep/${id}/actions`, {
+    method: 'POST',
+    body: JSON.stringify({ action, values }),
+  })
+  return await response.json()
+}
+
+export async function sweepExpiredPreps(): Promise<ActionResult> {
+  const response = await request('/api/faultprep/sweep/expired', { method: 'POST' })
+  return await response.json()
+}
+
+export { type EntryRow }

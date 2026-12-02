@@ -32,16 +32,24 @@ class Store:
 
     @contextmanager
     def edit(self, module):
+        """开启写事务。module 可传单个模块名，也可传模块名列表，
+
+        多模块事务用于故障备料这类需要同时改写办理单与备件库存的业务：
+        事务期间这些模块都直接读写同一份快照，提交时一起落库。
+        """
+        modules = [module] if isinstance(module, str) else list(module)
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            records = self.read(db, module)
-            token = self.active.set((db, module, records))
+            snapshots = {name: self.read(db, name) for name in modules}
+            primary = modules[0]
+            token = self.active.set((db, modules, snapshots))
             try:
                 yield
-                db.execute(
-                    "UPDATE modules SET records=? WHERE name=?",
-                    (json.dumps(records, ensure_ascii=False), module),
-                )
+                for name in modules:
+                    db.execute(
+                        "UPDATE modules SET records=? WHERE name=?",
+                        (json.dumps(snapshots[name], ensure_ascii=False), name),
+                    )
             finally:
                 self.active.reset(token)
 
@@ -58,8 +66,10 @@ class Store:
     def rows(self, module):
         active = self.active.get()
         if active:
-            db, current, records = active
-            return records if module == current else self.read(db, module)
+            db, modules, snapshots = active
+            if module in modules:
+                return snapshots[module]
+            return self.read(db, module)
         with closing(self.connect()) as db:
             return self.read(db, module)
 

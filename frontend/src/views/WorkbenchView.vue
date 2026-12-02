@@ -40,16 +40,25 @@
     <div class="table-scroll"><table class="data-table">
       <thead>
         <tr>
-          <th v-for="column in meta.fields" :key="column">{{ column }}</th>
+          <th v-for="column in displayColumns" :key="column">{{ column }}</th>
           <th>当前状态</th>
           <th>可执行动作</th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="row in rows" :key="String(row.id)" :data-testid="`row-${row.id}`" :data-status="String(row.status)">
-          <td v-for="column in meta.fields" :key="column">{{ row[column] ?? '—' }}</td>
+          <td v-for="column in displayColumns" :key="column">{{ row[column] ?? '—' }}</td>
           <td>{{ row.status }}</td>
           <td class="row-actions">
+            <button
+              v-if="meta.key === 'fault'"
+              class="link"
+              type="button"
+              :data-testid="`prep-${row.id}`"
+              @click="openPrep(row)"
+            >
+              办理备料
+            </button>
             <button
               v-for="action in meta.actions"
               :key="action"
@@ -63,7 +72,7 @@
           </td>
         </tr>
         <tr v-if="!rows.length">
-          <td :colspan="meta.fields.length + 2" class="empty-state">
+          <td :colspan="displayColumns.length + 2" class="empty-state">
             暂无{{ meta.name }}数据，可先登记{{ meta.entity }}
           </td>
         </tr>
@@ -95,6 +104,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 
 import {
   createEntry,
@@ -106,7 +116,9 @@ import {
 import type { EntryRow } from '@/data/types'
 
 const props = defineProps<{ moduleKey: string }>()
+const router = useRouter()
 const meta = moduleMeta(props.moduleKey)
+const displayColumns = [...meta.fields, ...(meta.extraFields ?? [])]
 const rows = ref<EntryRow[]>([])
 const total = ref(0)
 const errorMessage = ref('')
@@ -133,6 +145,11 @@ const statusSummary = computed(() =>
 function resetFilters() {
   filters.value = {}
   void reload()
+}
+
+/** 故障上报里的缺件附注只有名称，从这里带着故障编号进入按规格备料视图。 */
+function openPrep(row: EntryRow) {
+  void router.push({ path: '/faultprep', query: { 故障编号: String(row['登记编号'] ?? '') } })
 }
 
 async function exportRows() {
